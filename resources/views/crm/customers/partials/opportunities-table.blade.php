@@ -1,0 +1,139 @@
+@php
+    $oppStages = $stages ?? ['Kualifikasi', 'Proposal', 'Negosiasi', 'Penutupan'];
+    $serviceOptions = $services ?? (class_exists(\App\Models\CrmSettingItem::class)
+        ? \App\Models\CrmSettingItem::where('group_key', 'services')->where('is_active', true)->orderBy('id')->get()
+        : [
+            'Pembuatan Akta',
+            'Pendirian PT',
+            'Perubahan Anggaran Dasar',
+            'Jual Beli Properti',
+            'Balik Nama Sertifikat',
+            'Legalisasi',
+            'Waarmerking',
+            'Perjanjian',
+        ]);
+    $staffOptions = $staffMembers ?? (class_exists(\App\Models\User::class)
+        ? \App\Models\User::orderBy('name')->pluck('name')
+        : collect(['Rina Kusuma, S.H., M.Kn.', 'Bagas Prakoso', 'Dina Marlina']));
+    if (is_countable($staffOptions) && count($staffOptions) === 0) {
+        $staffOptions = ['Rina Kusuma, S.H., M.Kn.', 'Bagas Prakoso', 'Dina Marlina'];
+    }
+@endphp
+
+<div class="card">
+    <div class="card-header d-flex align-items-center justify-content-between">
+        <h2 class="card-title">Peluang Layanan &amp; Riwayat Prospek</h2>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalAddCustomerOpportunity">
+            <i class="ti ti-plus me-1"></i> Tambah Peluang
+        </button>
+    </div>
+    <div class="table-responsive">
+        <table class="table sn-table">
+            <thead>
+                <tr>
+                    <th>Kode</th>
+                    <th>Nama Peluang</th>
+                    <th>Layanan</th>
+                    <th class="text-end">Estimasi Nilai</th>
+                    <th>Tahap</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse ($customer->opportunities as $opp)
+                    <tr>
+                        <td class="font-mono-code small text-secondary">{{ $opp->code }}</td>
+                        <td>
+                            <a href="{{ route('crm.opportunities.show', $opp) }}" class="fw-semibold text-decoration-none" style="color: #19365B;">
+                                {{ $opp->title }}
+                            </a>
+                        </td>
+                        <td>{{ $opp->service }}</td>
+                        <td class="text-end font-mono-code">Rp{{ number_format($opp->estimated_value, 0, ',', '.') }}</td>
+                        <td><span class="sn-badge sn-badge-primary">{{ $opp->stage }}</span></td>
+                        <td>
+                            <span class="sn-badge {{ $opp->status === 'Menang' ? 'sn-badge-success' : ($opp->status === 'Kalah' ? 'sn-badge-danger' : 'sn-badge-info') }}">
+                                {{ $opp->status }}
+                            </span>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6" class="text-center text-secondary py-4">Belum ada peluang bisnis terkait pelanggan ini.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{-- Popup Tambah Peluang Baru (prefilled pelanggan aktif) --}}
+<div class="modal fade" id="modalAddCustomerOpportunity" tabindex="-1" aria-labelledby="modalAddCustOppTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form method="POST" action="{{ route('crm.opportunities.store') }}" class="modal-content">
+            @csrf
+            <div class="modal-header">
+                <h2 class="modal-title h5 mb-0" id="modalAddCustOppTitle">Tambah Peluang Baru</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Nama Peluang <span class="text-danger">*</span></label>
+                        <input type="text" name="title" class="form-control" required placeholder="Contoh: Akta Jual Beli Ruko Sudirman">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label small fw-semibold">Pelanggan <span class="text-danger">*</span></label>
+                        <select name="customer_id" class="form-select" required>
+                            <option value="{{ $customer->id }}" selected>{{ $customer->name }} ({{ $customer->code }})</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label small fw-semibold">Layanan <span class="text-danger">*</span></label>
+                        <select name="service" class="form-select" required>
+                            @foreach ($serviceOptions as $svc)
+                                @php $svcName = is_object($svc) ? $svc->name : $svc; @endphp
+                                <option value="{{ $svcName }}">{{ $svcName }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small fw-semibold">Estimasi Nilai (Rp) <span class="text-danger">*</span></label>
+                        <input type="number" name="estimated_value" class="form-control" value="25000000" min="0" step="500000" required>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small fw-semibold">Probabilitas (%)</label>
+                        <input type="number" name="probability" class="form-control" value="60" min="0" max="100" required>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small fw-semibold">Target Penutupan</label>
+                        <input type="date" name="expected_close_date" class="form-control" value="{{ now()->addDays(14)->format('Y-m-d') }}" required>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label small fw-semibold">Tahap Pipeline</label>
+                        <select name="stage" class="form-select" required>
+                            @foreach ($oppStages as $stg)
+                                <option value="{{ $stg }}">{{ $stg }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label small fw-semibold">Penanggung Jawab</label>
+                        <select name="assigned_to" class="form-select" required>
+                            @foreach ($staffOptions as $staff)
+                                @php $staffName = is_object($staff) ? $staff->name : $staff; @endphp
+                                <option value="{{ $staffName }}" @selected((auth()->user()->name ?? '') === $staffName)>{{ $staffName }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Catatan</label>
+                        <textarea name="notes" rows="2" class="form-control"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan Peluang</button>
+            </div>
+        </form>
+    </div>
+</div>

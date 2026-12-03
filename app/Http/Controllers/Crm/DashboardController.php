@@ -62,6 +62,7 @@ class DashboardController extends Controller
 
         $upcomingFollowUps = FollowUp::where('status', 'Tertunda')->orderBy('scheduled_at')->limit(6)->get();
         $recentActivities = Activity::latest('activity_date')->limit(5)->get();
+        
 
         return view('crm.dashboard.index', compact(
             'kpis', 'monthlyGrowth', 'leadFunnel', 'opportunityPipeline',

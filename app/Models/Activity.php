@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Lead;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Lead;
 // use Lead;
 
 class Activity extends Model

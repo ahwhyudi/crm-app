@@ -22,20 +22,18 @@
             <div class="d-flex flex-column h-100 w-100">
                 <div class="sn-brand-header">
                     <a href="<?php echo e(route('crm.dashboard')); ?>" class="text-decoration-none d-flex align-items-center gap-2 text-start min-w-0 flex-grow-1 overflow-hidden">
-                        <span class="sn-brand-mark">SN</span>
+                        <span class="sn-brand-mark">DNW</span>
                         <span class="sn-sidebar-text min-w-0 flex-grow-1 overflow-hidden">
                             <span class="d-flex align-items-baseline gap-1">
-                                <span class="sn-brand-title">Supernotaris</span>
-                                <span class="small fw-semibold text-secondary">CRM</span>
+                                
+                                <span class="sn-brand-title">CRM</span>
                             </span>
                             <span class="d-block sn-brand-subtitle text-truncate">
                                 Customer Relationship Management
                             </span>
                         </span>
                     </a>
-                    <button type="button" id="btnToggleSidebar" class="btn btn-sm btn-icon border-0 text-secondary d-none d-lg-inline-flex flex-shrink-0" aria-label="Ciutkan sidebar">
-                        <i class="ti ti-layout-sidebar-left-collapse fs-3"></i>
-                    </button>
+                    
                 </div>
 
                 <div class="collapse navbar-collapse show flex-grow-1 overflow-y-auto px-2 py-2" id="sidebar-menu">
