@@ -1,4 +1,4 @@
-<?php $__env->startSection('title', 'Aktivitas — Notaris CRM'); ?>
+<?php $__env->startSection('title', 'DNW CRM | Aktivitas'); ?>
 
 <?php $__env->startSection('breadcrumb'); ?>
 <ol class="breadcrumb mb-0 small flex-nowrap">

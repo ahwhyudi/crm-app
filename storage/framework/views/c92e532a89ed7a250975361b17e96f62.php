@@ -1,6 +1,6 @@
 
 
-<?php $__env->startSection('title', $opportunity->code . ' — Detail Peluang Notaris CRM'); ?>
+<?php $__env->startSection('title', 'DNW CRM | Detail Peluang ' . $opportunity->code); ?>
 
 <?php $__env->startSection('breadcrumb'); ?>
 <ol class="breadcrumb mb-0 small flex-nowrap">

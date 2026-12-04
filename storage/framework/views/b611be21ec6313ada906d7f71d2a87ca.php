@@ -1,6 +1,6 @@
 <div class="card">
     <div class="card-header">
-        <h2 class="card-title">Arsip Dokumen &amp; Berkas Akta</h2>
+        <h2 class="card-title mb-0">Arsip Dokumen &amp; Berkas Akta</h2>
     </div>
     <div class="table-responsive">
         <table class="table sn-table">

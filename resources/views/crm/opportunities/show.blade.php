@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', $opportunity->code . ' — Detail Peluang Notaris CRM')
+@section('title', 'DNW CRM | Detail Peluang ' . $opportunity->code)
 
 @section('breadcrumb')
 <ol class="breadcrumb mb-0 small flex-nowrap">

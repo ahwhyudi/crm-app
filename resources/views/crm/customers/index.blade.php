@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Pelanggan — Notaris CRM')
+@section('title', 'DNW CRM | Pelanggan')
 
 @section('breadcrumb')
 <ol class="breadcrumb mb-0 small flex-nowrap">
@@ -8,15 +8,6 @@
     <li class="breadcrumb-item active fw-semibold text-dark" aria-current="page">Pelanggan</li>
 </ol>
 @endsection
-
-@php
-    $categoryOptions = $categories ?? (class_exists(\App\Models\CrmSettingItem::class)
-        ? \App\Models\CrmSettingItem::where('group_key', 'customerCategories')->where('is_active', true)->orderBy('id')->get()
-        : collect(['Korporasi Prioritas', 'Korporasi Reguler', 'UMKM & CV', 'Perorangan', 'Lembaga & Koperasi']));
-    if (is_countable($categoryOptions) && count($categoryOptions) === 0) {
-        $categoryOptions = ['Korporasi Prioritas', 'Korporasi Reguler', 'UMKM & CV', 'Perorangan', 'Lembaga & Koperasi'];
-    }
-@endphp
 
 @section('content')
 <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
@@ -210,8 +201,8 @@
                         <input type="email" name="email" class="form-control" placeholder="nama@perusahaan.co.id">
                     </div>
                     <div class="col-12 col-md-6">
-                        <label class="form-label small fw-semibold">NIK / NPWP <span class="text-danger">*</span></label>
-                        <input type="text" name="identity_number" class="form-control" required placeholder="16 digit NIK atau 15 digit NPWP">
+                        <label class="form-label small fw-semibold">NIK / NPWP</label>
+                        <input type="text" name="identity_number" class="form-control" placeholder="16 digit NIK atau 15 digit NPWP">
                     </div>
                     <div class="col-12 col-md-4">
                         <label class="form-label small fw-semibold">Kategori <span class="text-danger">*</span></label>

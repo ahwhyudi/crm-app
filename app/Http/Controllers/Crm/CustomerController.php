@@ -14,21 +14,40 @@ class CustomerController extends Controller
         $customers = Customer::withCount('opportunities')
             ->when($request->filled('search'), function ($q) use ($request) {
                 $s = $request->search;
-                $q->where(fn ($sub) => $sub->where('name', 'like', "%{$s}%")
+                $q->where(fn($sub) => $sub->where('name', 'like', "%{$s}%")
                     ->orWhere('code', 'like', "%{$s}%")
                     ->orWhere('phone', 'like', "%{$s}%")
                     ->orWhere('identity_number', 'like', "%{$s}%"));
             })
-            ->when($request->filled('type'), fn ($q) => $q->where('type', $request->type))
-            ->when($request->filled('category'), fn ($q) => $q->where('category', $request->category))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
-            ->when($request->filled('date_from'), fn ($q) => $q->whereDate('registered_at', '>=', $request->date_from))
+            ->when($request->filled('type'), fn($q) => $q->where('type', $request->type))
+            ->when($request->filled('category'), fn($q) => $q->where('category', $request->category))
+            ->when($request->filled('status'), fn($q) => $q->where('status', $request->status))
+            ->when($request->filled('date_from'), fn($q) => $q->whereDate('registered_at', '>=', $request->date_from))
             ->latest('id')
             ->paginate(10);
 
-        $categories = CrmSetting::where('group', 'customer_categories')->where('active', true)->orderBy('sort_order')->get();
+        $categories = CrmSetting::where('group', 'customerCategories')->where('active', true)->orderBy('sort_order')->get();
+        $categoryOptions = $categories ?? (
+            class_exists(\App\Models\CrmSetting::class)
+            ? \App\Models\CrmSetting::where('group', 'customerCategories')
+            ->where('active', true)
+            ->orderBy('sort_order')
+            ->get()
+            : collect()
+        );
 
-        return view('crm.customers.index', compact('customers', 'categories'));
+        if ($categoryOptions->isEmpty()) {
+            $categoryOptions = collect([
+                'Korporasi Prioritas',
+                'Korporasi Reguler',
+                'UMKM & CV',
+                'Perorangan',
+                'Lembaga & Koperasi',
+            ]);
+        }
+        // dd($categories);
+
+        return view('crm.customers.index', compact('customers', 'categories', 'categoryOptions'));
     }
 
     public function store(Request $request)

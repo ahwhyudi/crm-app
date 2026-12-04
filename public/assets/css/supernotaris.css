@@ -202,6 +202,20 @@ body {
     z-index: 1020;
 }
 
+.sn-avatar-initials {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    user-select: none;
+}
+
 @media (max-width: 575.98px) {
     .breadcrumb .sn-mobile-root-hidden + .breadcrumb-item::before {
         display: none !important;
@@ -634,6 +648,38 @@ body {
 .sn-nav-link,
 .sn-nav-link:hover,
 .sn-nav-link:focus {
+    text-decoration: none;
+}
+.min-w-0 {
+    min-width: 0;
+}
+
+.sn-footer-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background-color: #ebf0f7;
+    color: var(--sn-primary);
+    font-size: 17px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.sn-logout-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--sn-secondary);
+}
+
+.sn-logout-btn:hover,
+.sn-logout-btn:focus {
+    background-color: #fbecec;
+    border-color: #f0c7c7;
+    color: var(--sn-danger);
     text-decoration: none;
 }
 

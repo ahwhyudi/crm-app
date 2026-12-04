@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Tindak Lanjut — Notaris CRM')
+@section('title', 'DNW CRM | Tindak Lanjut')
 
 @section('breadcrumb')
 <ol class="breadcrumb mb-0 small flex-nowrap">
