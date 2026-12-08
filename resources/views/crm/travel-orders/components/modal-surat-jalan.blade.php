@@ -51,12 +51,16 @@
                                 <label for="sjPurposeInput" class="form-label small fw-semibold">Keperluan <span
                                         class="text-danger">*</span></label>
                                 <textarea name="purpose" id="sjPurposeInput" rows="2" class="form-control" required
-                                    placeholder="Contoh: Pengantaran salinan akta dan penandatanganan berkas sertifikat">{{ old('purpose') }}</textarea>
+                                    placeholder="Contoh: Pengantaran salinan akta dan penandatanganan berkas sertifikat">PENGANTARAN BERKAS/DOKUMEN</textarea>
                             </div>
                         </div>
                     </div>
                 </div>
-
+                <datalist id="sjCustomerList">
+                    @foreach ($customers as $custOpt)
+                        <option value="{{ $custOpt->name }}">{{ $custOpt->code }}</option>
+                    @endforeach
+                </datalist>
                 {{-- Card 2: Daftar Pelanggan (Multi), Divisi & Tujuan Per Pelanggan + Toggle Mendesak --}}
                 <div class="card mb-0">
                     <div class="card-header py-2.5 d-flex align-items-center justify-content-between gap-2">
@@ -73,8 +77,15 @@
                         <div id="sjCustomerRows" class="d-flex flex-column gap-2">
                             @php
                                 $oldItems = old('items', [
-                                    ['customer_id' => '', 'division' => '', 'destination' => '','info' => '', 'is_urgent' => '0'],
+                                    [
+                                        'customer_id' => '',
+                                        'division' => '',
+                                        'destination' => '',
+                                        'info' => '',
+                                        'is_urgent' => '0',
+                                    ],
                                 ]);
+                                $divisions = ['MIKRO', 'UNIT', 'UMUM PT', 'UMUM', 'DEVELOPER', 'SWASTA', 'RETAIL'];
                             @endphp
                             @foreach ($oldItems as $rowIdx => $rowVal)
                                 <div class="border rounded p-3 bg-white js-sj-customer-row">
@@ -82,17 +93,10 @@
                                         <div class="col-12 col-md-7">
                                             <label class="form-label small fw-semibold mb-1">Nama Pelanggan / Debitur
                                                 <span class="text-danger">*</span></label>
-                                            <select name="items[{{ $rowIdx }}][customer_id]"
-                                                class="form-select form-select" required aria-label="Pilih pelanggan">
-                                                @forelse ($customers as $custOpt)
-                                                    <option value="{{ $custOpt->id }}" @selected((string) ($rowVal['customer_id'] ?? '') === (string) $custOpt->id)>
-                                                        {{ $custOpt->name }} ({{ $custOpt->code }})
-                                                    </option>
-                                                @empty
-                                                    <option value="" disabled selected>Belum ada data pelanggan
-                                                    </option>
-                                                @endforelse
-                                            </select>
+                                            <input type="text" name="items[{{ $rowIdx }}][customer_name]"
+                                                list="sjCustomerList" class="form-control"
+                                                value="{{ $rowVal['customer_name'] ?? '' }}" maxlength="200" required
+                                                autocomplete="off" placeholder="Ketik nama pelanggan">
                                         </div>
                                         <div class="col-9 col-md-4 d-flex align-items-center pb-1">
                                             <div class="form-check form-switch mb-0">
@@ -116,10 +120,15 @@
                                         <div class="col-12 col-md-6">
                                             <label class="form-label small fw-semibold mb-1">Divisi <span
                                                     class="text-danger">*</span></label>
-                                            <input type="text" name="items[{{ $rowIdx }}][division]"
-                                                list="sjDivisionList" class="form-control form-control"
-                                                value="{{ $rowVal['division'] ?? '' }}" required
-                                                placeholder="Contoh: Unit KPR / PPAT">
+                                            <select name="items[{{ $rowIdx }}][division]" class="form-select"
+                                                required>
+                                                <option value="">Pilih divisi</option>
+                                                @foreach ($divisions as $division)
+                                                    <option value="{{ $division }}" @selected(($rowVal['division'] ?? '') === $division)>
+                                                        {{ $division }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
                                         </div>
                                         <div class="col-12 col-md-6">
                                             <label class="form-label small fw-semibold mb-1">Tujuan <span
@@ -130,8 +139,8 @@
                                                 placeholder="Contoh: BRI BSD / BPN Tangerang Selatan">
                                         </div>
                                         <div class="col-12">
-                                            <label class="form-label small fw-semibold mb-1">Catatan</label>
-                                            <textarea name="items[{{ $rowIdx }}][info]" class="form-control form-control-sm" rows="3"
+                                            <label class="form-label small fw-semibold mb-1">Jenis Dokumen</label>
+                                            <textarea name="items[{{ $rowIdx }}][info]" class="form-control form-control-sm" rows="3" required
                                                 placeholder="Catatan tambahan (opsional)">{{ $rowVal['info'] ?? '' }}</textarea>
                                         </div>
                                     </div>
@@ -154,51 +163,50 @@
         </form>
     </div>
 </div>
- <template id="sjCustomerRowTemplate">
-        <div class="border rounded p-3 bg-white js-sj-customer-row">
-            <div class="row g-2 align-items-end">
-                <div class="col-12 col-md-7">
-                    <label class="form-label small fw-semibold mb-1">Nama Pelanggan / Debitur <span
-                            class="text-danger">*</span></label>
-                    <select name="items[__INDEX__][customer_id]" class="form-select form-select" required
-                        aria-label="Pilih pelanggan">
-                        @forelse ($customers as $custOpt)
-                            <option value="{{ $custOpt->id }}">{{ $custOpt->name }} ({{ $custOpt->code }})</option>
-                        @empty
-                            <option value="" disabled selected>Belum ada data pelanggan</option>
-                        @endforelse
-                    </select>
-                </div>
-                <div class="col-9 col-md-4 d-flex align-items-center pb-1">
-                    <div class="form-check form-switch mb-0">
-                        <input type="hidden" name="items[__INDEX__][is_urgent]" value="0">
-                        <input class="form-check-input" type="checkbox" role="switch" id="sjUrgent___INDEX__"
-                            name="items[__INDEX__][is_urgent]" value="1">
-                        <label class="form-check-label small fw-medium text-danger"
-                            for="sjUrgent___INDEX__">Mendesak</label>
-                    </div>
-                </div>
-                <div class="col-3 col-md-1 text-end">
-                    <button type="button" class="btn btn-sm btn-outline-danger px-2 py-1 js-remove-sj-row"
-                        title="Hapus baris" aria-label="Hapus baris pelanggan">
-                        <i class="ti ti-trash"></i>
-                    </button>
-                </div>
-                <div class="col-12 col-md-6">
-                    <label class="form-label small fw-semibold mb-1">Divisi <span class="text-danger">*</span></label>
-                    <input type="text" name="items[__INDEX__][division]" list="sjDivisionList"
-                        class="form-control form-control" required placeholder="Contoh: Unit KPR / PPAT">
-                </div>
-                <div class="col-12 col-md-6">
-                    <label class="form-label small fw-semibold mb-1">Tujuan <span class="text-danger">*</span></label>
-                    <input type="text" name="items[__INDEX__][destination]" class="form-control form-control"
-                        required placeholder="Contoh: BRI BSD / BPN Tangerang Selatan">
-                </div>
-                <div class="col-12">
-                    <label class="form-label small fw-semibold mb-1">Catatan</label>
-                    <textarea name="items[__INDEX__][info]" class="form-control form-control" rows="2"
-                        placeholder="Catatan tambahan (opsional)"></textarea>
+<template id="sjCustomerRowTemplate">
+    <div class="border rounded p-3 bg-white js-sj-customer-row">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-7">
+                <label class="form-label small fw-semibold mb-1">Nama Pelanggan / Debitur <span
+                        class="text-danger">*</span></label>
+                <input type="text" name="items[__INDEX__][customer_name]" list="sjCustomerList"
+                    class="form-control" maxlength="200" required autocomplete="off"
+                    placeholder="Ketik nama pelanggan">
+            </div>
+            <div class="col-9 col-md-4 d-flex align-items-center pb-1">
+                <div class="form-check form-switch mb-0">
+                    <input type="hidden" name="items[__INDEX__][is_urgent]" value="0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="sjUrgent___INDEX__"
+                        name="items[__INDEX__][is_urgent]" value="1">
+                    <label class="form-check-label small fw-medium text-danger"
+                        for="sjUrgent___INDEX__">Mendesak</label>
                 </div>
             </div>
+            <div class="col-3 col-md-1 text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger px-2 py-1 js-remove-sj-row"
+                    title="Hapus baris" aria-label="Hapus baris pelanggan">
+                    <i class="ti ti-trash"></i>
+                </button>
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label small fw-semibold mb-1">Divisi <span class="text-danger">*</span></label>
+                <select name="items[__INDEX__][division]" class="form-select" required>
+                    <option value="">Pilih divisi</option>
+                    @foreach ($divisions as $division)
+                        <option value="{{ $division }}">{{ $division }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label small fw-semibold mb-1">Tujuan <span class="text-danger">*</span></label>
+                <input type="text" name="items[__INDEX__][destination]" class="form-control form-control" required
+                    placeholder="Contoh: BRI BSD / BPN Tangerang Selatan">
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold mb-1">Jenis Dokumen</label>
+                <textarea name="items[__INDEX__][info]" class="form-control form-control" required rows="2"
+                    placeholder="Catatan tambahan (opsional)"></textarea>
+            </div>
         </div>
-    </template>
+    </div>
+</template>

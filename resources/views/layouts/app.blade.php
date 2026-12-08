@@ -19,71 +19,96 @@
 @endphp
 <!doctype html>
 <html lang="id">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'DNW CRM | Sistem Manajemen Pelanggan Notaris & PPAT')</title>
+     <title>@yield('title', 'DNW CRM | Sistem Manajemen Pelanggan Notaris & PPAT')</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="{{ asset('assets/vendor/tabler/tabler.min.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/vendor/tabler-icons/tabler-icons.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/supernotaris.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/notaris-crm.css') }}">
     @stack('styles')
 </head>
-
-<body>
+@php
+    $authUser = auth()->user();
+    $isOpsUser = $authUser && method_exists($authUser, 'isOpsRole') && $authUser->isOpsRole() && Route::has('crm.ops.travel-orders.index');
+    $useOpsShell = $isOpsUser || request()->routeIs('crm.ops.*');
+    $homeRoute = $isOpsUser ? route('crm.ops.travel-orders.index') : route('crm.dashboard');
+@endphp
+<body class="{{ $useOpsShell ? 'sn-ops-layout' : '' }}">
     <div class="page">
+       @include('components.sidebar')
 
-        @include('components.sidebar')
         {{-- Wrapper Konten Utama --}}
         <div class="page-wrapper sn-page-wrapper min-vh-100 d-flex flex-column">
-            <header class="sn-topbar d-flex align-items-center justify-content-between px-3 px-lg-4 gap-3 d-print-none">
-                <div class="d-flex align-items-center gap-2 min-w-0">
-                    <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none px-2 py-1"
-                        data-bs-toggle="offcanvas" data-bs-target="#snMobileNav" aria-label="Buka menu navigasi">
-                        <i class="ti ti-menu-2 fs-3"></i>
-                    </button>
-                    <nav aria-label="Breadcrumb" class="min-w-0">
-                        @yield('breadcrumb')
-                    </nav>
-                </div>
+            <header class="sn-topbar d-flex align-items-center justify-content-between px-3 px-lg-4 gap-2 gap-sm-3 d-print-none">
+                @if ($useOpsShell)
+                    <a href="{{ route('crm.ops.travel-orders.index') }}" class="text-decoration-none d-flex align-items-center gap-2 min-w-0">
+                        <span class="sn-brand-mark">DNW</span>
+                        <span class="min-w-0">
+                            <span class="d-block sn-brand-title text-truncate">Notaris CRM</span>
+                            <span class="d-block sn-brand-subtitle text-truncate">Laporan Surat Jalan Ops</span>
+                        </span>
+                    </a>
 
-                <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                    <form action="{{ route('crm.search') }}" method="GET" class="d-none d-md-block"
-                        style="width: 270px;">
-                        <div class="input-icon">
-                            <span class="input-icon-addon"><i class="ti ti-search fs-4"></i></span>
-                            <input type="search" name="q" class="form-control form-control-sm sn-search-input"
-                                placeholder="Cari pelanggan, prospek, peluang..." aria-label="Pencarian global">
+                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                        @if (!$isOpsUser && Route::has('crm.travel-orders.index'))
+                            <a href="{{ route('crm.travel-orders.index') }}" class="btn btn-outline-secondary btn-sm">
+                                <i class="ti ti-arrow-left me-1"></i> Admin
+                            </a>
+                        @endif
+                        <div class="text-end d-none d-sm-block lh-sm me-1">
+                            <div class="fw-semibold text-dark" style="font-size: 12.5px;">{{ $authUser->name ?? 'Petugas Ops' }}</div>
+                            <div class="text-secondary" style="font-size: 11px;">{{ $authUser->role ?? 'Ops' }}</div>
                         </div>
-                    </form>
-
-                    <div class="dropdown">
-                        <button type="button" class="btn btn-outline-secondary btn-sm position-relative px-2 py-1"
-                            data-bs-toggle="dropdown" aria-label="Notifikasi pengingat">
-                            <i class="ti ti-bell fs-3"></i>
-                            @if (($urgentNotificationsCount ?? 0) > 0)
-                                <span
-                                    class="badge bg-danger text-white position-absolute top-0 start-100 translate-middle px-1"
-                                    style="font-size: 10px; border-radius: 4px;">
-                                    {{ $urgentNotificationsCount }}
-                                </span>
-                            @endif
+                        <form method="POST" action="{{ route('logout') }}" class="m-0">
+                            @csrf
+                            <button type="submit" class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1" aria-label="Keluar dari akun">
+                                <i class="ti ti-logout fs-4"></i>
+                                <span>Keluar</span>
+                            </button>
+                        </form>
+                    </div>
+                @else
+                    <div class="d-flex align-items-center gap-2 min-w-0">
+                        <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none px-2 py-1" data-bs-toggle="offcanvas" data-bs-target="#snMobileNav" aria-label="Buka menu navigasi">
+                            <i class="ti ti-menu-2 fs-3"></i>
                         </button>
-                        <div class="dropdown-menu dropdown-menu-end shadow-sm p-0" style="width: 320px;">
-                            @yield('notifications')
-                        </div>
+                        <nav aria-label="Breadcrumb" class="min-w-0">
+                            @yield('breadcrumb')
+                        </nav>
                     </div>
 
-                    <div class="dropdown">
-                        <button type="button"
+                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                        <form action="{{ route('crm.search') }}" method="GET" class="position-relative d-none d-md-block" style="width: 270px;" id="snGlobalSearchWrap">
+                            <div class="input-icon">
+                                <span class="input-icon-addon"><i class="ti ti-search fs-4"></i></span>
+                                <input type="search" name="q" id="snGlobalSearchInput" value="{{ request('q') }}" class="form-control form-control-sm sn-search-input" placeholder="Cari pelanggan, prospek, peluang..." aria-label="Pencarian global" autocomplete="off">
+                            </div>
+                            <div id="snGlobalSearchResults" class="dropdown-menu w-100 shadow-sm mt-1 p-0" style="max-height: 300px; overflow-y: auto;"></div>
+                        </form>
+
+                        <div class="dropdown">
+                            <button type="button" class="btn btn-outline-secondary btn-sm position-relative px-2 py-1" data-bs-toggle="dropdown" aria-label="Notifikasi pengingat">
+                                <i class="ti ti-bell fs-3"></i>
+                                @if(($urgentNotificationsCount ?? 0) > 0)
+                                    <span class="badge bg-danger text-white position-absolute top-0 start-100 translate-middle px-1" style="font-size: 10px; border-radius: 4px;">
+                                        {{ $urgentNotificationsCount }}
+                                    </span>
+                                @endif
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end shadow-sm p-0" style="width: 320px;">
+                                @yield('notifications')
+                            </div>
+                        </div>
+
+                        <div class="dropdown">
+                            <button type="button"
                             class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2 py-1 px-2"
                             data-bs-toggle="dropdown" aria-label="Profil Administrator">
                             <div class="sn-avatar-initials"
@@ -97,39 +122,141 @@
                             </span>
                             <i class="ti ti-chevron-down fs-5 text-secondary"></i>
                         </button>
-                        <div class="dropdown-menu dropdown-menu-end shadow-sm" style="width: 230px;">
-                            <a href="{{ route('crm.settings.index') }}" class="dropdown-item py-2"><i
-                                    class="ti ti-settings me-2"></i> Pengaturan CRM</a>
-                            <a href="{{ route('crm.reports.index') }}" class="dropdown-item py-2"><i
-                                    class="ti ti-chart-bar me-2"></i> Ringkasan Kinerja</a>
-                            <div class="dropdown-divider my-1"></div>
-                            <form method="POST" action="{{ route('logout') }}">
-                                @csrf
-                                <button type="submit" class="dropdown-item py-2 text-danger"><i
-                                        class="ti ti-logout me-2"></i> Keluar</button>
-                            </form>
+                            <div class="dropdown-menu dropdown-menu-end shadow-sm" style="width: 230px;">
+                                @if (Route::has('crm.users.index') && ($authUser?->canManageUsers() ?? true))
+                                    <a href="{{ route('crm.users.index') }}" class="dropdown-item py-2"><i class="ti ti-user-cog me-2"></i> Manajemen Pengguna</a>
+                                @endif
+                                <a href="{{ route('crm.settings.index') }}" class="dropdown-item py-2"><i class="ti ti-settings me-2"></i> Pengaturan CRM</a>
+                                <a href="{{ route('crm.reports.index') }}" class="dropdown-item py-2"><i class="ti ti-chart-bar me-2"></i> Ringkasan Kinerja</a>
+                                <div class="dropdown-divider my-1"></div>
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="dropdown-item py-2 text-danger"><i class="ti ti-logout me-2"></i> Keluar</button>
+                                </form>
+                            </div>
                         </div>
                     </div>
-                </div>
+                @endif
             </header>
 
-            <main class="page-body flex-grow-1 py-4">
-                <div class="container-xl">
-                    @yield('content')
-                </div>
+            <main class="page-body flex-grow-1 {{ $useOpsShell ? 'py-3 py-md-4' : 'py-4' }}">
+                @if ($useOpsShell)
+                    <div class="container-fluid px-3 px-sm-4">
+                        <div class="sn-ops-container">
+                            @yield('content')
+                        </div>
+                    </div>
+                @else
+                    <div class="container-xl">
+                        @yield('content')
+                    </div>
+                @endif
             </main>
         </div>
     </div>
 
     <script src="{{ asset('assets/vendor/tabler/tabler.min.js') }}"></script>
     <script>
-        document.getElementById('btnToggleSidebar')?.addEventListener('click', function() {
+        document.getElementById('btnToggleSidebar')?.addEventListener('click', function () {
             const sidebar = document.getElementById('snSidebar');
             const collapsed = sidebar.classList.toggle('is-collapsed');
             document.body.classList.toggle('sidebar-collapsed', collapsed);
         });
+
+        (function () {
+            const wrap = document.getElementById('snGlobalSearchWrap');
+            const input = document.getElementById('snGlobalSearchInput');
+            const results = document.getElementById('snGlobalSearchResults');
+            if (!wrap || !input || !results) return;
+
+            const searchEndpoint = @json(route('crm.search'));
+            let debounceTimer = null;
+            let activeController = null;
+
+            function escapeHtmlText(str) {
+                return String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function renderDropdown(q, matches) {
+                if (!matches.length) {
+                    results.innerHTML = '<div class="px-3 py-3 text-center text-secondary small">Tidak ada hasil untuk "' + escapeHtmlText(q) + '"</div>';
+                } else {
+                    results.innerHTML = matches.slice(0, 7).map(function (m) {
+                        const safeUrl = (m.url && /^(\/|https?:\/\/)/i.test(m.url)) ? m.url : '#';
+                        return '<a href="' + escapeHtmlText(safeUrl) + '" class="dropdown-item py-2 border-bottom text-decoration-none">' +
+                            '<div class="fw-medium small text-dark text-truncate">' + escapeHtmlText(m.title) + '</div>' +
+                            '<div class="text-secondary text-truncate" style="font-size: 11px;">' + escapeHtmlText(m.sub) + '</div>' +
+                            '</a>';
+                    }).join('') +
+                    '<a href="' + escapeHtmlText(searchEndpoint + '?q=' + encodeURIComponent(q)) + '" class="dropdown-item py-2 text-center small fw-semibold text-primary bg-light-subtle">' +
+                        'Lihat semua hasil untuk "' + escapeHtmlText(q) + '"' +
+                    '</a>';
+                }
+                results.classList.add('show');
+            }
+
+            input.addEventListener('input', function () {
+                const q = input.value.trim();
+                window.clearTimeout(debounceTimer);
+                if (!q) {
+                    results.classList.remove('show');
+                    return;
+                }
+                debounceTimer = window.setTimeout(async function () {
+                    if (activeController) activeController.abort();
+                    activeController = new AbortController();
+                    try {
+                        const url = searchEndpoint + '?q=' + encodeURIComponent(q) + '&ajax=1';
+                        const res = await fetch(url, {
+                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                            signal: activeController.signal
+                        });
+                        if (!res.ok) return;
+                        const contentType = res.headers.get('content-type') || '';
+                        if (contentType.includes('application/json')) {
+                            const data = await res.json();
+                            renderDropdown(q, Array.isArray(data.matches) ? data.matches : []);
+                        } else {
+                            const html = await res.text();
+                            const doc = new DOMParser().parseFromString(html, 'text/html');
+                            const parsed = [];
+                            doc.querySelectorAll('#snSearchResultsGrid a.list-group-item').forEach(function (a) {
+                                const titleEl = a.querySelector('.fw-semibold');
+                                const subEl = a.querySelector('.text-secondary');
+                                parsed.push({
+                                    title: titleEl ? titleEl.textContent.trim() : a.textContent.trim(),
+                                    sub: subEl ? subEl.textContent.trim() : '',
+                                    url: a.getAttribute('href') || '#'
+                                });
+                            });
+                            renderDropdown(q, parsed);
+                        }
+                    } catch (err) {
+                        if (err && err.name !== 'AbortError') {
+                            results.classList.remove('show');
+                        }
+                    }
+                }, 200);
+            });
+
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    results.classList.remove('show');
+                }
+            });
+
+            document.addEventListener('click', function (e) {
+                if (!wrap.contains(e.target)) {
+                    results.classList.remove('show');
+                }
+            });
+        })();
     </script>
     @stack('scripts')
 </body>
-
 </html>

@@ -116,7 +116,7 @@
                     const field = function(key) {
                         return row.querySelector('[name="items[' + idx + '][' + key + ']"]:not([type="hidden"])');
                     };
-                    field('customer_id').value = item.customer_id ?? '';
+                    field('customer_name').value = item.customer_name ?? '';
                     field('division').value = item.division ?? '';
                     field('destination').value = item.destination ?? '';
                     field('info').value = item.info ?? '';

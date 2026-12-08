@@ -21,6 +21,9 @@ class UserController extends Controller
         'Notaris / PPAT',
         'Staf Notaris',
         'Staf PPAT',
+        'Ops',
+        'Staff Ops',
+        'Spv Ops',
         'Staf Lapangan',
         'Kurir',
     ];

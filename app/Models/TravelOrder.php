@@ -52,4 +52,9 @@ class TravelOrder extends Model
     {
         return $this->hasMany(TravelOrderItem::class);
     }
+
+    public function deliveryProofs(): HasMany
+    {
+        return $this->hasMany(TravelOrderDeliveryProof::class);
+    }
 }

@@ -23,6 +23,11 @@ class LoginController extends Controller
     public function showLoginForm(): View|RedirectResponse
     {
         if (Auth::check()) {
+            $currentUser = Auth::user();
+            if ($currentUser && method_exists($currentUser, 'isOpsRole') && $currentUser->isOpsRole() && \Illuminate\Support\Facades\Route::has('crm.ops.travel-orders.index')) {
+                return redirect()->route('crm.ops.travel-orders.index');
+            }
+
             return redirect()->route('crm.dashboard');
         }
 
@@ -87,6 +92,10 @@ class LoginController extends Controller
 
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
+
+        if ($user && method_exists($user, 'isOpsRole') && $user->isOpsRole() && \Illuminate\Support\Facades\Route::has('crm.ops.travel-orders.index')) {
+            return redirect()->route('crm.ops.travel-orders.index');
+        }
 
         return redirect()->intended(route('crm.dashboard'));
     }

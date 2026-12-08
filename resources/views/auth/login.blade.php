@@ -12,7 +12,7 @@
 
     <link rel="stylesheet" href="{{ asset('assets/vendor/tabler/tabler.min.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/vendor/tabler-icons/tabler-icons.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/supernotaris.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/notaris-crm.css') }}">
 </head>
 <body class="d-flex flex-column min-vh-100 justify-content-center py-4">
     <main class="container-tight py-4" style="max-width: 440px; width: 100%;">

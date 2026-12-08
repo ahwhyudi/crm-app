@@ -82,6 +82,21 @@ class User extends Authenticatable
         ], true);
     }
 
+     public function isOpsRole(): bool
+    {
+        if (!array_key_exists('role', $this->attributes) || empty($this->attributes['role'])) {
+            return false;
+        }
+
+        $role = strtolower(trim((string) $this->attributes['role']));
+
+        return in_array($role, [
+            'ops',
+            'staff ops',
+            'spv ops',
+        ], true);
+    }
+
     /**
      * Scope untuk memfilter pengguna aktif.
      */

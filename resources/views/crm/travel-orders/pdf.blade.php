@@ -20,7 +20,7 @@
             margin: 0;
             padding: 0;
             color: #1e293b;
-            background: #eef1f5;
+            background: #ffffff;
             font-family: "DejaVu Sans", Arial, sans-serif;
             font-size: 10pt;
             line-height: 1.5;
@@ -34,7 +34,7 @@
             margin: 0 auto;
             padding: 4cm 3cm 3cm 3cm;
             background: #ffffff;
-            border: 1px solid #dbe2ea;
+            /* border: 1px solid #dbe2ea; */
             box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
         }
 
@@ -333,19 +333,34 @@
                 box-shadow: none;
             }
         }
-        .items-table .col-no          { width: 6%; }
-.items-table .col-customer    { width: 27%; }
-.items-table .col-division    { width: 18%; }
-.items-table .col-destination { width: 24%; }
-.items-table .col-info        { width: 25%; }
 
-.items-table th.col-no,
-.items-table td.col-no {
-    padding-left: 3px;
-    padding-right: 3px;
-    text-align: center;
-    white-space: nowrap;
-}
+        .items-table .col-no {
+            width: 6%;
+        }
+
+        .items-table .col-customer {
+            width: 27%;
+        }
+
+        .items-table .col-division {
+            width: 18%;
+        }
+
+        .items-table .col-destination {
+            width: 24%;
+        }
+
+        .items-table .col-info {
+            width: 25%;
+        }
+
+        .items-table th.col-no,
+        .items-table td.col-no {
+            padding-left: 3px;
+            padding-right: 3px;
+            text-align: center;
+            white-space: nowrap;
+        }
     </style>
 </head>
 
@@ -392,17 +407,17 @@
                     <tr>
                         <td class="meta-label">Nama Petugas</td>
                         <td class="meta-colon">:</td>
-                        <td class="meta-value">{{ $staffName }}</td>
+                        <td class="meta-value">{{ strtoupper($staffName) }}</td>
                     </tr>
                     <tr>
                         <td class="meta-label">Jabatan</td>
                         <td class="meta-colon">:</td>
-                        <td class="meta-value">{{ $travelOrder->position ?? '-' }}</td>
+                        <td class="meta-value">{{ strtoupper($travelOrder->position ?? '-') }}</td>
                     </tr>
                     <tr>
                         <td class="meta-label">Tanggal Tugas</td>
                         <td class="meta-colon">:</td>
-                        <td class="meta-value">{{ $formattedDate }}</td>
+                        <td class="meta-value">{{ $formattedDate }}
                     </tr>
                     <tr>
                         <td class="meta-label">Keperluan</td>
@@ -420,6 +435,7 @@
                     <tr>
                         <th class="col-no">No.</th>
                         <th class="col-customer">Debitur / Pelanggan</th>
+                        <th class="col-info">Jenis Dokumen</th>
                         <th class="col-division">Divisi</th>
                         <th class="col-destination">Tujuan</th>
                         {{-- <th class="col-info">Catatan</th> --}}
@@ -430,10 +446,13 @@
                         <tr class="{{ $item->is_urgent ? 'row-urgent' : '' }}">
                             <td class="col-no">{{ $index + 1 }}</td>
                             <td><span
-                                    class="customer-name">{{ $item->customer->name ?? ($item->customer_name ?? '-') }}({{ $item->info ?? '-' }})</span>
+                                    class="customer-name">{{ strtoupper($item->customer->name ?? ($item->customer_name ?? '-')) }}</span>
                             </td>
-                            <td>{{ $item->division ?: ($travelOrder->division ?: '-') }}</td>
-                            <td>{{ $item->destination ?: ($travelOrder->destination ?: '-') }}</td>
+                            <td>
+                                {{ strtoupper($item->info ?? '-') }}
+                            </td>
+                            <td>{{ strtoupper($item->division ?: ($travelOrder->division ?: '-')) }}</td>
+                            <td>{{ strtoupper($item->destination ?: ($travelOrder->destination ?: '-')) }}</td>
                         </tr>
                     @empty
                         <tr>
@@ -475,11 +494,11 @@
                     <tr>
                         <td>
                             <div class="signature-role">Dikirim oleh,</div>
-                            <div class="signature-name">{{ $staffName }}</div>
+                            <div class="signature-name">{{ strtoupper($staffName) }}</div>
                         </td>
                         <td>
                             <div class="signature-role">Diserahkan oleh,</div>
-                            <div class="signature-name">{{ $creatorName }}</div>
+                            <div class="signature-name">{{ strtoupper($creatorName) }}</div>
                         </td>
                 </tbody>
                 </tr>
