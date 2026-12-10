@@ -257,9 +257,27 @@ class TravelOrderController extends Controller
 
         $stamp = now()->format('Ymd-His');
 
+        // if (class_exists(\ZipArchive::class)) {
+        //     $xlsxPath = $this->buildXlsxFile($headers, $rows, $rowMeta);
+        //     if ($xlsxPath !== null) {
+        //         return response()->download(
+        //             $xlsxPath,
+        //             "laporan-progress-surat-jalan-{$stamp}.xlsx",
+        //             [
+        //                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        //                 'X-Content-Type-Options' => 'nosniff',
+        //             ]
+        //         )->deleteFileAfterSend(true);
+        //     }
+        // }
         if (class_exists(\ZipArchive::class)) {
             $xlsxPath = $this->buildXlsxFile($headers, $rows, $rowMeta);
             if ($xlsxPath !== null) {
+                // Buang output nyasar (spasi/warning) biar nggak nempel ke file
+                while (ob_get_level() > 0) {
+                    ob_end_clean();
+                }
+
                 return response()->download(
                     $xlsxPath,
                     "laporan-progress-surat-jalan-{$stamp}.xlsx",
@@ -360,7 +378,7 @@ class TravelOrderController extends Controller
                 } elseif ($meta['done'] && $cIdx === 16) {
                     $styleId = 3;
                 }
-                $sheetData .= "<c r=\"{$ref}\" t=\"inlineStr\" s=\"{$styleId}\"><is><t xml:space=\"preserve\">{$xmlEscape((string) $cellVal)}</t></is></c>";
+                $sheetData .= "<c r=\"{$ref}\" t=\"inlineStr\" s=\"{$styleId}\"><is><t xml:space=\"preserve\">{$xmlEscape((string)$cellVal)}</t></is></c>";
             }
             $sheetData .= '</row>';
         }
