@@ -257,35 +257,28 @@ class TravelOrderController extends Controller
 
         $stamp = now()->format('Ymd-His');
 
-        // if (class_exists(\ZipArchive::class)) {
-        //     $xlsxPath = $this->buildXlsxFile($headers, $rows, $rowMeta);
-        //     if ($xlsxPath !== null) {
-        //         return response()->download(
-        //             $xlsxPath,
-        //             "laporan-progress-surat-jalan-{$stamp}.xlsx",
-        //             [
-        //                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        //                 'X-Content-Type-Options' => 'nosniff',
-        //             ]
-        //         )->deleteFileAfterSend(true);
-        //     }
-        // }
         if (class_exists(\ZipArchive::class)) {
-            $xlsxPath = $this->buildXlsxFile($headers, $rows, $rowMeta);
-            if ($xlsxPath !== null) {
-                // Buang output nyasar (spasi/warning) biar nggak nempel ke file
+            $xlsxBinary = $this->buildXlsxBinary($headers, $rows, $rowMeta);
+            if ($xlsxBinary !== null) {
                 while (ob_get_level() > 0) {
-                    ob_end_clean();
+                    $obStatus = ob_get_status();
+                    if (!empty($obStatus['name']) && stripos((string) $obStatus['name'], 'zlib') !== false) {
+                        break;
+                    }
+                    if (!@ob_end_clean()) {
+                        break;
+                    }
                 }
 
-                return response()->download(
-                    $xlsxPath,
-                    "laporan-progress-surat-jalan-{$stamp}.xlsx",
-                    [
-                        'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                        'X-Content-Type-Options' => 'nosniff',
-                    ]
-                )->deleteFileAfterSend(true);
+                return response($xlsxBinary, 200, [
+                    'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'Content-Disposition' => "attachment; filename=\"laporan-progress-surat-jalan-{$stamp}.xlsx\"",
+                    'Content-Length' => (string) strlen($xlsxBinary),
+                    'Content-Transfer-Encoding' => 'binary',
+                    'Cache-Control' => 'private, max-age=0, must-revalidate',
+                    'Pragma' => 'public',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
             }
         }
 
@@ -308,7 +301,20 @@ class TravelOrderController extends Controller
      */
     private function sanitizeSpreadsheetCell(?string $value): string
     {
-        $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', (string) ($value ?? ''));
+        $raw = (string) ($value ?? '');
+        if ($raw !== '' && function_exists('mb_check_encoding') && !mb_check_encoding($raw, 'UTF-8')) {
+            $converted = function_exists('mb_convert_encoding')
+                ? @mb_convert_encoding($raw, 'UTF-8', 'UTF-8')
+                : @iconv('UTF-8', 'UTF-8//IGNORE', $raw);
+            $raw = is_string($converted) ? $converted : '';
+        }
+
+        $raw = str_replace(["\r\n", "\r"], "\n", $raw);
+        $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]|\x{FFFE}|\x{FFFF}/u', '', $raw);
+        if (!is_string($clean)) {
+            $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $raw) ?? '';
+        }
+
         $trimmed = ltrim($clean);
         if ($trimmed !== '' && $clean !== '-' && in_array($trimmed[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
             return "'" . $clean;
@@ -318,15 +324,20 @@ class TravelOrderController extends Controller
     }
 
     /**
-     * Bangun file .xlsx OOXML native tanpa paket eksternal.
+     * Bangun file .xlsx OOXML standar (dengan sharedStrings, bookViews, styles, & docProps) dan kembalikan biner ZIP-nya.
      *
      * @param  array<int, string>  $headers
      * @param  array<int, array<int, string>>  $rows
      * @param  array<int, array{urgent: bool, done: bool}>  $rowMeta
      */
-    private function buildXlsxFile(array $headers, array $rows, array $rowMeta): ?string
+    private function buildXlsxBinary(array $headers, array $rows, array $rowMeta): ?string
     {
-        $tmpBase = tempnam(sys_get_temp_dir(), 'sj_xlsx_');
+        $tmpDir = sys_get_temp_dir();
+        if (!is_dir($tmpDir) || !is_writable($tmpDir)) {
+            $tmpDir = storage_path('app');
+        }
+
+        $tmpBase = @tempnam($tmpDir, 'sj_xlsx_');
         if ($tmpBase === false) {
             return null;
         }
@@ -346,7 +357,16 @@ class TravelOrderController extends Controller
         }
         $colsXml .= '</cols>';
 
-        $xmlEscape = static fn(string $v): string => htmlspecialchars($v, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $xmlEscape = static function (string $v): string {
+            $v = str_replace(["\r\n", "\r"], "\n", $v);
+            $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]|\x{FFFE}|\x{FFFF}/u', '', $v);
+            if (!is_string($clean)) {
+                $clean = '';
+            }
+
+            return htmlspecialchars($clean, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        };
+
         $colLetter = static function (int $index): string {
             $letter = '';
             $n = $index + 1;
@@ -359,17 +379,36 @@ class TravelOrderController extends Controller
             return $letter;
         };
 
-        $sheetData = '<row r="1" ht="24" customHeight="1">';
+        $sharedStrings = [];
+        $sharedIndexMap = [];
+        $sharedTotalCount = 0;
+
+        $internString = static function (string $text) use (&$sharedStrings, &$sharedIndexMap, &$sharedTotalCount): int {
+            $sharedTotalCount++;
+            if (!array_key_exists($text, $sharedIndexMap)) {
+                $sharedIndexMap[$text] = count($sharedStrings);
+                $sharedStrings[] = $text;
+            }
+
+            return $sharedIndexMap[$text];
+        };
+
+        $colCount = count($headers);
+        $lastColLetter = $colLetter(max(0, $colCount - 1));
+        $maxRow = count($rows) + 1;
+
+        $sheetData = "<row r=\"1\" spans=\"1:{$colCount}\" ht=\"24\" customHeight=\"1\">";
         foreach ($headers as $cIdx => $hText) {
             $ref = $colLetter($cIdx) . '1';
-            $sheetData .= "<c r=\"{$ref}\" t=\"inlineStr\" s=\"1\"><is><t xml:space=\"preserve\">{$xmlEscape($hText)}</t></is></c>";
+            $sIdx = $internString((string) $hText);
+            $sheetData .= "<c r=\"{$ref}\" s=\"1\" t=\"s\"><v>{$sIdx}</v></c>";
         }
         $sheetData .= '</row>';
 
         foreach ($rows as $rIdx => $row) {
             $excelRow = $rIdx + 2;
             $meta = $rowMeta[$rIdx] ?? ['urgent' => false, 'done' => false];
-            $sheetData .= "<row r=\"{$excelRow}\">";
+            $sheetData .= "<row r=\"{$excelRow}\" spans=\"1:{$colCount}\">";
             foreach ($row as $cIdx => $cellVal) {
                 $ref = $colLetter($cIdx) . $excelRow;
                 $styleId = 0;
@@ -378,14 +417,32 @@ class TravelOrderController extends Controller
                 } elseif ($meta['done'] && $cIdx === 16) {
                     $styleId = 3;
                 }
-                $sheetData .= "<c r=\"{$ref}\" t=\"inlineStr\" s=\"{$styleId}\"><is><t xml:space=\"preserve\">{$xmlEscape((string)$cellVal)}</t></is></c>";
+
+                if ($cIdx === 0 && ctype_digit((string) $cellVal)) {
+                    $sheetData .= "<c r=\"{$ref}\" s=\"{$styleId}\"><v>{$cellVal}</v></c>";
+                } else {
+                    $sIdx = $internString((string) $cellVal);
+                    $sheetData .= "<c r=\"{$ref}\" s=\"{$styleId}\" t=\"s\"><v>{$sIdx}</v></c>";
+                }
             }
             $sheetData .= '</row>';
         }
 
+        $sharedStringsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . "<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" count=\"{$sharedTotalCount}\" uniqueCount=\"" . count($sharedStrings) . '">';
+        foreach ($sharedStrings as $str) {
+            $escaped = $xmlEscape($str);
+            $needsPreserve = ($str !== trim($str)) || str_contains($str, "\n");
+            $tAttr = $needsPreserve ? ' xml:space="preserve"' : '';
+            $sharedStringsXml .= "<si><t{$tAttr}>{$escaped}</t></si>";
+        }
+        $sharedStringsXml .= '</sst>';
+
         $sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+            . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            . "<dimension ref=\"A1:{$lastColLetter}{$maxRow}\"/>"
+            . '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>'
+            . '<sheetFormatPr defaultRowHeight="15"/>'
             . $colsXml
             . '<sheetData>' . $sheetData . '</sheetData>'
             . '</worksheet>';
@@ -393,16 +450,16 @@ class TravelOrderController extends Controller
         $stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             . '<fonts count="3">'
-            . '<font><sz val="10"/><color rgb="FF1F2937"/><name val="Calibri"/></font>'
-            . '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
-            . '<font><b/><sz val="10"/><color rgb="FFB91C1C"/><name val="Calibri"/></font>'
+            . '<font><sz val="10"/><color rgb="FF1F2937"/><name val="Calibri"/><family val="2"/></font>'
+            . '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>'
+            . '<font><b/><sz val="10"/><color rgb="FFB91C1C"/><name val="Calibri"/><family val="2"/></font>'
             . '</fonts>'
             . '<fills count="5">'
             . '<fill><patternFill patternType="none"/></fill>'
             . '<fill><patternFill patternType="gray125"/></fill>'
-            . '<fill><patternFill patternType="solid"><fgColor rgb="FF19365B"/></patternFill></fill>'
-            . '<fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/></patternFill></fill>'
-            . '<fill><patternFill patternType="solid"><fgColor rgb="FFEAF5EF"/></patternFill></fill>'
+            . '<fill><patternFill patternType="solid"><fgColor rgb="FF19365B"/><bgColor indexed="64"/></patternFill></fill>'
+            . '<fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/><bgColor indexed="64"/></patternFill></fill>'
+            . '<fill><patternFill patternType="solid"><fgColor rgb="FFEAF5EF"/><bgColor indexed="64"/></patternFill></fill>'
             . '</fills>'
             . '<borders count="2">'
             . '<border><left/><right/><top/><bottom/><diagonal/></border>'
@@ -410,12 +467,14 @@ class TravelOrderController extends Controller
             . '</borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
             . '<cellXfs count="4">'
-            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyAlignment="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
             . '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
             . '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
             . '<xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
             . '</cellXfs>'
             . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+            . '<dxfs count="0"/>'
+            . '<tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/>'
             . '</styleSheet>';
 
         $contentTypesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -425,15 +484,21 @@ class TravelOrderController extends Controller
             . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
             . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
             . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+            . '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+            . '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+            . '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'
             . '</Types>';
 
         $rootRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+            . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+            . '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>'
             . '</Relationships>';
 
         $workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            . '<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="12000"/></bookViews>'
             . '<sheets><sheet name="Progress Surat Jalan" sheetId="1" r:id="rId1"/></sheets>'
             . '</workbook>';
 
@@ -441,17 +506,48 @@ class TravelOrderController extends Controller
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
             . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            . '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
             . '</Relationships>';
+
+        $isoNow = gmdate('Y-m-d\TH:i:s\Z');
+        $corePropsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+            . '<dc:title>Laporan Progress Surat Jalan</dc:title>'
+            . '<dc:creator>Notaris CRM</dc:creator>'
+            . '<cp:lastModifiedBy>Notaris CRM</cp:lastModifiedBy>'
+            . "<dcterms:created xsi:type=\"dcterms:W3CDTF\">{$isoNow}</dcterms:created>"
+            . "<dcterms:modified xsi:type=\"dcterms:W3CDTF\">{$isoNow}</dcterms:modified>"
+            . '</cp:coreProperties>';
+
+        $appPropsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+            . '<Application>Notaris CRM</Application>'
+            . '</Properties>';
 
         $zip->addFromString('[Content_Types].xml', $contentTypesXml);
         $zip->addFromString('_rels/.rels', $rootRelsXml);
+        $zip->addFromString('docProps/core.xml', $corePropsXml);
+        $zip->addFromString('docProps/app.xml', $appPropsXml);
         $zip->addFromString('xl/workbook.xml', $workbookXml);
         $zip->addFromString('xl/_rels/workbook.xml.rels', $workbookRelsXml);
         $zip->addFromString('xl/styles.xml', $stylesXml);
+        $zip->addFromString('xl/sharedStrings.xml', $sharedStringsXml);
         $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
-        $zip->close();
 
-        return $xlsxPath;
+        $closed = $zip->close();
+        if (!$closed || !is_file($xlsxPath)) {
+            @unlink($xlsxPath);
+            return null;
+        }
+
+        $binary = @file_get_contents($xlsxPath);
+        @unlink($xlsxPath);
+
+        if (!is_string($binary) || strlen($binary) < 22 || substr($binary, 0, 2) !== 'PK') {
+            return null;
+        }
+
+        return $binary;
     }
 
     /**
